@@ -1,0 +1,20 @@
+{
+  "name": "vulnapp",
+  "description": "Ground truth for the bundled deliberately-vulnerable Flask target (targets/vulnapp).",
+  "target": "http://127.0.0.1:8000",
+  "serve": "targets.vulnapp.app",
+  "expected": [
+    { "class": "sqli", "path": "/product", "param": "id", "severity": "critical",
+      "note": "id concatenated into the SQL query" },
+    { "class": "xss", "path": "/search", "param": "q", "severity": "high",
+      "note": "q reflected into HTML unescaped" },
+    { "class": "open_redirect", "path": "/go", "param": "next", "severity": "medium",
+      "note": "next used as redirect Location" },
+    { "class": "idor", "path": "/invoice", "param": "id", "severity": "high",
+      "note": "any invoice id returned with no ownership check" },
+    { "class": "security_headers", "path": "/", "signature": "content-security-policy" },
+    { "class": "security_headers", "path": "/", "signature": "x-frame-options" },
+    { "class": "security_headers", "path": "/", "signature": "x-content-type-options" },
+    { "class": "security_headers", "path": "/", "signature": "strict-transport-security" }
+  ]
+}

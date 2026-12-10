@@ -125,6 +125,31 @@ A full sample run against the bundled target is committed under
 version. It's the heuristic sweep (no API key), so you can see the shape of the
 output without running anything.
 
+## Benchmark
+
+vulnhound ships with an evaluation harness so its detection quality is
+*measured*, not asserted. Each suite under `benchmark/suites/` is a labeled
+target — a ground-truth list of the vulnerabilities that really exist — and the
+harness matches findings against it, counting true positives, false positives
+and false negatives, then scoring precision / recall / F1 per class.
+
+```bash
+python -m benchmark                 # auto-starts the practice target and scores
+python -m benchmark --mode agent    # score the LLM agent instead of the sweep
+```
+
+Latest run against the bundled target
+([full scorecard](benchmark/results/scorecard.md)):
+
+| Precision | Recall | F1 | TP | FP | FN |
+| --- | --- | --- | --- | --- | --- |
+| 88.9% | 100.0% | 0.94 | 8 | 1 | 0 |
+
+The single false positive is the `idor` heuristic flagging the product-catalog
+endpoint (public data, not a real IDOR) — a known limitation the harness makes
+visible rather than hiding. Honest numbers beat a suspicious 100%. Adding a new
+labeled target is just another JSON file in `benchmark/suites/`.
+
 ## Usage
 
 ```
