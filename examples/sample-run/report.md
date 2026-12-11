@@ -8,15 +8,15 @@
 
 | Severity | Count |
 | --- | --- |
-| 🔴 Critical | 1 |
-| 🟠 High | 3 |
-| 🟡 Medium | 1 |
-| 🔵 Low | 4 |
+| Critical | 1 |
+| High | 3 |
+| Medium | 1 |
+| Low | 4 |
 | **Total** | **9** |
 
 ## Findings
 
-### 1. 🔴 SQL Injection (error-based) CRITICAL
+### 1. [CRITICAL] SQL Injection (error-based)
 
 - **URL:** `http://127.0.0.1:8000/product?id=1%27`
 - **Parameter:** `id`
@@ -35,7 +35,7 @@ curl -i 'http://127.0.0.1:8000/product?id=1%27'
 
 **Remediation.** Use parameterised queries / prepared statements; never build SQL by string concatenation. Return generic errors to clients.
 
-### 2. 🟠 Insecure Direct Object Reference (IDOR) HIGH _(needs manual confirmation)_
+### 2. [HIGH] Insecure Direct Object Reference (IDOR) _(needs manual confirmation)_
 
 - **URL:** `http://127.0.0.1:8000/product?id=1000`
 - **Parameter:** `id`
@@ -54,7 +54,7 @@ curl -i 'http://127.0.0.1:8000/product?id=1000'
 
 **Remediation.** Enforce per-object authorization: check the current user owns or may access the requested id on every request.
 
-### 3. 🟠 Insecure Direct Object Reference (IDOR) HIGH _(needs manual confirmation)_
+### 3. [HIGH] Insecure Direct Object Reference (IDOR) _(needs manual confirmation)_
 
 - **URL:** `http://127.0.0.1:8000/invoice?id=1001`
 - **Parameter:** `id`
@@ -73,7 +73,7 @@ curl -i 'http://127.0.0.1:8000/invoice?id=1001'
 
 **Remediation.** Enforce per-object authorization: check the current user owns or may access the requested id on every request.
 
-### 4. 🟠 Reflected Cross-Site Scripting (XSS) HIGH
+### 4. [HIGH] Reflected Cross-Site Scripting (XSS)
 
 - **URL:** `http://127.0.0.1:8000/search?q=vh%3Cxss9k7%3E`
 - **Parameter:** `q`
@@ -92,7 +92,7 @@ curl -i 'http://127.0.0.1:8000/search?q=vh%3Cxss9k7%3E'
 
 **Remediation.** Context-aware output encoding (HTML-escape untrusted values before rendering); add a Content-Security-Policy as defence in depth.
 
-### 5. 🟡 Open Redirect MEDIUM
+### 5. [MEDIUM] Open Redirect
 
 - **URL:** `http://127.0.0.1:8000/go?next=https%3A%2F%2Fevil.example.com%2Fvh`
 - **Parameter:** `next`
@@ -111,7 +111,7 @@ curl -i 'http://127.0.0.1:8000/go?next=https%3A%2F%2Fevil.example.com%2Fvh'
 
 **Remediation.** Redirect only to a server-side allow-list of paths, or validate that the destination is same-origin.
 
-### 6. 🔵 Missing security header: content-security-policy LOW
+### 6. [LOW] Missing security header: content-security-policy
 
 - **URL:** `http://127.0.0.1:8000/`
 - **OWASP:** A05:2021 Security Misconfiguration
@@ -129,7 +129,7 @@ curl -i 'http://127.0.0.1:8000/'   # inspect response headers
 
 **Remediation.** Set the content-security-policy response header.
 
-### 7. 🔵 Missing security header: strict-transport-security LOW
+### 7. [LOW] Missing security header: strict-transport-security
 
 - **URL:** `http://127.0.0.1:8000/`
 - **OWASP:** A05:2021 Security Misconfiguration
@@ -147,7 +147,7 @@ curl -i 'http://127.0.0.1:8000/'   # inspect response headers
 
 **Remediation.** Set the strict-transport-security response header.
 
-### 8. 🔵 Missing security header: x-content-type-options LOW
+### 8. [LOW] Missing security header: x-content-type-options
 
 - **URL:** `http://127.0.0.1:8000/`
 - **OWASP:** A05:2021 Security Misconfiguration
@@ -165,7 +165,7 @@ curl -i 'http://127.0.0.1:8000/'   # inspect response headers
 
 **Remediation.** Set the x-content-type-options response header.
 
-### 9. 🔵 Missing security header: x-frame-options LOW
+### 9. [LOW] Missing security header: x-frame-options
 
 - **URL:** `http://127.0.0.1:8000/`
 - **OWASP:** A05:2021 Security Misconfiguration

@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vulnhound"
 version = "0.1.0"
-description = "An AI agent that pentests web apps you own and reports vulnerabilities with proof-of-concept exploits."
+description = "Web application vulnerability scanner that confirms findings with proof-of-concept exploits."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Praveensakthi" }]
+authors = [{ name = "Praveen Sakthi" }]
 keywords = ["security", "pentest", "ai-agent", "llm", "appsec", "dast"]
 dependencies = [
     "httpx>=0.27",

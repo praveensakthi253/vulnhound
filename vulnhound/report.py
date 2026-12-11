@@ -6,11 +6,6 @@ from typing import List
 
 from .findings import Finding, FindingStore
 
-SEV_EMOJI = {
-    "critical": "🔴", "high": "🟠", "medium": "🟡", "low": "🔵", "info": "⚪",
-}
-
-
 def write_reports(store: FindingStore, target: str, out_dir: str,
                   summary: str = "", mode: str = "") -> dict:
     os.makedirs(out_dir, exist_ok=True)
@@ -51,7 +46,7 @@ def _markdown(store: FindingStore, target: str, summary: str, mode: str) -> str:
     ]
     for sev in ("critical", "high", "medium", "low", "info"):
         if counts.get(sev):
-            lines.append("| {0} {1} | {2} |".format(SEV_EMOJI[sev], sev.title(), counts[sev]))
+            lines.append("| {0} | {1} |".format(sev.title(), counts[sev]))
     lines.append("| **Total** | **{0}** |".format(len(store)))
     lines.append("")
     if summary:
@@ -75,9 +70,7 @@ def _markdown(store: FindingStore, target: str, summary: str, mode: str) -> str:
 def _finding_md(i: int, f: Finding) -> List[str]:
     tag = "" if f.confirmed else " _(needs manual confirmation)_"
     out = [
-        "### {0}. {1} {2} {3}{4}".format(
-            i, SEV_EMOJI.get(f.severity.lower(), ""), f.title, f.severity.upper(), tag
-        ),
+        "### {0}. [{1}] {2}{3}".format(i, f.severity.upper(), f.title, tag),
         "",
         "- **URL:** `{0}`".format(f.url),
     ]
