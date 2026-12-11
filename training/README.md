@@ -61,19 +61,30 @@ python training/infer.py --adapter training/adapters/vulnhound-qwen1.5b
 
 Confirms the model emits a valid `run_detector` tool call from a recon prompt.
 
-### 4. Integration (next step)
+### 4. Integration (built)
 
-To let the local model drive a real scan, add an **HF backend** to the agent: a
-small interface in `vulnhound/agent.py` that swaps `anthropic.Anthropic()` for a
-`transformers` pipeline loading base + adapter, translating the same
-`TOOL_SCHEMAS` and tool-result loop. Then:
+The agent's LLM is abstracted behind a backend interface
+(`vulnhound/backends.py`), so the local model drives a real scan with no code
+changes — just flags. Run a scan or score it against the benchmark:
 
 ```bash
-python -m benchmark --mode agent   # scores the local-model agent
+# scan with the local base model + your trained adapter
+vulnhound --target http://127.0.0.1:8000 --mode agent \
+    --backend hf --base-model Qwen/Qwen2.5-1.5B-Instruct \
+    --adapter training/adapters/vulnhound-qwen1.5b
+
+# score it, and compare to the API agent and the heuristic sweep
+python -m benchmark --mode agent --backend hf \
+    --base-model Qwen/Qwen2.5-1.5B-Instruct \
+    --adapter training/adapters/vulnhound-qwen1.5b
+python -m benchmark --mode agent          # Claude, for comparison
+python -m benchmark                        # heuristic floor
 ```
 
-and compare its precision/recall/F1 against the API agent and the heuristic
-sweep — the whole point of having a benchmark.
+`backends.py` keeps one internal message format and translates to each SDK; the
+Anthropic and HF paths run the identical tool-use loop. (Both backends need
+their deps: the HF one needs `training/requirements-train.txt` and is meant for
+a GPU box / Colab, the Anthropic one needs `ANTHROPIC_API_KEY`.)
 
 ## Honest notes (say these in an interview)
 

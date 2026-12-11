@@ -48,7 +48,13 @@ def build_parser():
                    help="Base URL of the app to test, e.g. http://127.0.0.1:8000")
     p.add_argument("--mode", choices=["auto", "agent", "heuristic"], default="auto",
                    help="auto: use the LLM agent if an API key is set, else heuristic (default)")
-    p.add_argument("--model", default=None, help="Override the agent model id")
+    p.add_argument("--model", default=None, help="Override the agent model id (anthropic backend)")
+    p.add_argument("--backend", choices=["anthropic", "hf"], default="anthropic",
+                   help="LLM backend for agent mode: anthropic (Claude) or hf (local model)")
+    p.add_argument("--base-model", default=None,
+                   help="HF base model id for --backend hf, e.g. Qwen/Qwen2.5-1.5B-Instruct")
+    p.add_argument("--adapter", default=None,
+                   help="Path to a trained LoRA adapter for --backend hf")
     p.add_argument("--out", default=None, help="Output directory for the report")
     p.add_argument("--max-pages", type=int, default=25, help="Crawl page limit")
     p.add_argument("--max-steps", type=int, default=40, help="Agent step limit")
@@ -83,13 +89,19 @@ def main(argv=None):
     http = HttpClient(scope)
     store = FindingStore()
 
-    # Decide mode.
-    has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    # Decide mode. Agent mode is available if the chosen backend can run:
+    # anthropic needs an API key; hf needs a base model.
+    if args.backend == "hf":
+        agent_ready = bool(args.base_model)
+        agent_need = "--backend hf needs --base-model"
+    else:
+        agent_ready = bool(os.environ.get("ANTHROPIC_API_KEY"))
+        agent_need = "--mode agent needs ANTHROPIC_API_KEY (set it or use --mode heuristic)"
     mode = args.mode
     if mode == "auto":
-        mode = "agent" if has_key else "heuristic"
-    if mode == "agent" and not has_key:
-        print("error: --mode agent needs ANTHROPIC_API_KEY (set it or use --mode heuristic).")
+        mode = "agent" if agent_ready else "heuristic"
+    if mode == "agent" and not agent_ready:
+        print("error: {0}.".format(agent_need))
         return 2
 
     log("[*] Target: {0}".format(scope.base_url))
@@ -109,10 +121,13 @@ def main(argv=None):
     if mode == "agent":
         from .agent import run_agent, LLMUnavailable, DEFAULT_MODEL
         model = args.model or DEFAULT_MODEL
-        log("[*] Launching LLM agent ({0})...".format(model))
+        label = args.base_model if args.backend == "hf" else model
+        log("[*] Launching LLM agent ({0} via {1})...".format(label, args.backend))
         try:
             summary = run_agent(http, endpoints, fingerprint, store,
-                                model=model, max_steps=args.max_steps, log=log)
+                                model=model, backend=args.backend,
+                                base_model=args.base_model, adapter=args.adapter,
+                                max_steps=args.max_steps, log=log)
         except LLMUnavailable as e:
             print("    LLM unavailable ({0}); keeping heuristic results.".format(e))
             mode = "heuristic"

@@ -42,7 +42,8 @@ def serve(module: str):
     return proc
 
 
-def collect_findings(target: str, mode: str) -> FindingStore:
+def collect_findings(target: str, mode: str, backend: str = "anthropic",
+                     base_model=None, adapter=None) -> FindingStore:
     scope = Scope(target)
     http = HttpClient(scope)
     store = FindingStore()
@@ -51,7 +52,8 @@ def collect_findings(target: str, mode: str) -> FindingStore:
     if mode == "agent":
         from vulnhound.agent import run_agent, LLMUnavailable
         try:
-            run_agent(http, endpoints, fingerprint, store)
+            run_agent(http, endpoints, fingerprint, store, backend=backend,
+                      base_model=base_model, adapter=adapter)
         except LLMUnavailable as e:
             print("    (agent mode unavailable: {0}; using heuristic results)".format(e))
     http.close()
@@ -126,6 +128,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         description="Score vulnhound's detection against a labeled suite.")
     p.add_argument("--suite", default=DEFAULT_SUITE, help="Path to a suite JSON file")
     p.add_argument("--mode", choices=["heuristic", "agent"], default="heuristic")
+    p.add_argument("--backend", choices=["anthropic", "hf"], default="anthropic",
+                   help="Agent-mode backend: anthropic (Claude) or hf (local model)")
+    p.add_argument("--base-model", default=None, help="HF base model id (--backend hf)")
+    p.add_argument("--adapter", default=None, help="LoRA adapter path (--backend hf)")
     p.add_argument("--no-serve", action="store_true",
                    help="Don't auto-start the target; assume it is already running")
     p.add_argument("--out", default=DEFAULT_OUT, help="Directory for the scorecard")
@@ -144,8 +150,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print("error: target did not come up at {0}".format(target))
                 return 2
 
-        print("[*] Scanning {0} ({1} mode)...".format(target, args.mode))
-        store = collect_findings(target, args.mode)
+        label = args.mode + ("/" + args.backend if args.mode == "agent" else "")
+        print("[*] Scanning {0} ({1})...".format(target, label))
+        store = collect_findings(target, args.mode, backend=args.backend,
+                                 base_model=args.base_model, adapter=args.adapter)
         print("    {0} finding(s) produced".format(len(store)))
 
         result = score(suite["expected"], store.findings)

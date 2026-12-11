@@ -11,7 +11,8 @@ from typing import List, Optional
 from .httpclient import HttpClient
 from .recon import Endpoint
 from .findings import FindingStore
-from .tools import TOOL_SCHEMAS, ToolBox
+from .tools import TOOL_SCHEMAS_OPENAI, ToolBox
+from .backends import get_backend, BackendUnavailable
 
 DEFAULT_MODEL = os.environ.get("VULNHOUND_MODEL", "claude-sonnet-5-5")
 
@@ -45,57 +46,65 @@ def run_agent(
     fingerprint: dict,
     store: FindingStore,
     model: str = DEFAULT_MODEL,
+    backend: str = "anthropic",
+    base_model: Optional[str] = None,
+    adapter: Optional[str] = None,
     max_steps: int = 40,
     log=lambda m: None,
 ) -> str:
+    """Drive the tool-use loop with the chosen LLM backend.
+
+    backend="anthropic" uses Claude; backend="hf" runs a local open-weights
+    model (base_model + optional LoRA adapter). The loop itself is identical --
+    only how the next step is produced differs.
+    """
     try:
-        import anthropic
-    except ImportError:
-        raise LLMUnavailable("anthropic SDK not installed")
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise LLMUnavailable("ANTHROPIC_API_KEY is not set")
+        llm = get_backend(backend, model=model, base_model=base_model, adapter=adapter)
+    except BackendUnavailable as e:
+        raise LLMUnavailable(str(e))
 
-    client = anthropic.Anthropic()
     box = ToolBox(http, endpoints, store)
-
     recon_text = _format_recon(http.scope.base_url, endpoints, fingerprint, store)
-    messages = [{"role": "user", "content": recon_text}]
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": recon_text},
+    ]
 
     steps = 0
     while not box.finished and steps < max_steps:
         steps += 1
-        resp = client.messages.create(
-            model=model,
-            max_tokens=1500,
-            system=SYSTEM_PROMPT,
-            tools=TOOL_SCHEMAS,
-            messages=messages,
-        )
-        messages.append({"role": "assistant", "content": resp.content})
+        step = llm.step(messages, TOOL_SCHEMAS_OPENAI)
 
-        tool_results = []
-        for block in resp.content:
-            if block.type == "text" and block.text.strip():
-                log("  [agent] " + block.text.strip().replace("\n", " ")[:200])
-            elif block.type == "tool_use":
-                log("  [tool] {0}({1})".format(block.name, _short(block.input)))
-                result = box.dispatch(block.name, block.input or {})
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": block.id,
-                    "content": result,
-                })
+        if step.text.strip():
+            log("  [agent] " + step.text.strip().replace("\n", " ")[:200])
+        messages.append({
+            "role": "assistant",
+            "content": step.text,
+            "tool_calls": [{
+                "id": tc.id, "type": "function",
+                "function": {"name": tc.name, "arguments": json.dumps(tc.arguments)},
+            } for tc in step.tool_calls],
+        })
 
-        if box.finished:
-            break
-        if not tool_results:
+        if not step.tool_calls:
             # Model produced no tool call and did not finish; nudge once, then stop.
             messages.append({
                 "role": "user",
                 "content": "If you are done, call finish. Otherwise continue testing.",
             })
             continue
-        messages.append({"role": "user", "content": tool_results})
+
+        for tc in step.tool_calls:
+            log("  [tool] {0}({1})".format(tc.name, _short(tc.arguments)))
+            result = box.dispatch(tc.name, tc.arguments or {})
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc.id,
+                "name": tc.name,
+                "content": result,
+            })
+            if box.finished:
+                break
 
     return box.summary or "Agent stopped after {0} steps.".format(steps)
 

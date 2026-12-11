@@ -153,3 +153,36 @@ class ToolBox:
         self.finished = True
         self.summary = args.get("summary", "")
         return "ok"
+
+
+def to_openai_tools(anthropic_tools=None):
+    """Convert Anthropic-style tool schemas to the OpenAI/HF function format."""
+    anthropic_tools = anthropic_tools or TOOL_SCHEMAS
+    out = []
+    for t in anthropic_tools:
+        out.append({
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["description"],
+                "parameters": t.get("input_schema", {"type": "object", "properties": {}}),
+            },
+        })
+    return out
+
+
+def to_anthropic_tools(openai_tools):
+    """Convert OpenAI/HF function schemas back to Anthropic tool-use schemas."""
+    out = []
+    for t in openai_tools:
+        fn = t.get("function", t)
+        out.append({
+            "name": fn["name"],
+            "description": fn.get("description", ""),
+            "input_schema": fn.get("parameters", {"type": "object", "properties": {}}),
+        })
+    return out
+
+
+# Precomputed OpenAI/HF view of the built-in tools.
+TOOL_SCHEMAS_OPENAI = to_openai_tools(TOOL_SCHEMAS)
