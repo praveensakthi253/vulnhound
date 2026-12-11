@@ -1,0 +1,14 @@
+# Training-only dependencies. Install on a CUDA GPU box (e.g. Colab), not on the
+# CPU/Apple-Silicon machine you generate data on.
+#
+#   pip install -r training/requirements-train.txt
+#
+# Pinned to a known-good, recent set; adjust torch to match your CUDA version.
+torch>=2.3
+transformers>=4.46
+datasets>=2.20
+peft>=0.13
+trl>=0.12
+accelerate>=1.0
+# Only needed with --load-4bit (7B+ bases); harmless otherwise.
+bitsandbytes>=0.44

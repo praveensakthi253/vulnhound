@@ -8,3 +8,9 @@ dist/
 vulnhound_runs/
 *.sqlite3
 .DS_Store
+
+# Trained model weights / LoRA adapters (code, not weights, lives in git)
+training/adapters/
+*.safetensors
+*.bin
+*.gguf

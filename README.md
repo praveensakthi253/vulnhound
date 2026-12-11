@@ -105,6 +105,21 @@ The exit code is non-zero when findings are present, so it can fail a CI job.
 - The `idor` detector is a heuristic, and its findings are marked as needing manual confirmation.
 - No support yet for scanning pages behind a login.
 
+## Training a local model
+
+The agent can run on Claude, but there's also a pipeline to fine-tune a small
+open-weights model to drive it — so it needs no paid API and so there's a model
+that's mine. Training data is synthesised from the labeled benchmark targets
+with an expert policy (no API key needed), and a LoRA adapter is trained on a
+free Colab GPU, then scored against the API agent using the same benchmark.
+
+```bash
+python -m training.generate --count 80   # build the dataset (runs locally)
+```
+
+See [`training/README.md`](training/README.md) for the full pipeline, the Colab
+training step, and honest notes on its limits.
+
 ## Next steps
 
 - Browser-based testing with Playwright, for DOM XSS

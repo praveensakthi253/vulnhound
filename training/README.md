@@ -1,0 +1,89 @@
+# Fine-tuning the vulnhound agent
+
+Goal: train a small **open-weights** model to drive the pentest loop — pick the
+right detector for each parameter and know when to stop — so the agent can run
+without a paid API, and so there's a model that is *yours*. Then prove it's good
+by benchmarking it against the API agent with the harness in `benchmark/`.
+
+## The pipeline
+
+```
+ labeled targets          expert policy            small base model
+ (benchmark/suites) ──▶  (training/policy.py) ──▶  (Qwen2.5-1.5B, …)
+        │                        │                        │
+        │   real tool observations (run against live target)
+        ▼                        ▼                        ▼
+   training/generate.py  ──▶  trajectories.jsonl  ──▶  finetune.py (LoRA)
+   (CPU, runs locally)        (tool-use chat fmt)      (GPU / Colab)
+                                                            │
+                                                            ▼
+                                      LoRA adapter ──▶ benchmark --mode agent
+```
+
+### 1. Generate data (local, CPU)
+
+```bash
+python -m training.generate --count 80
+```
+
+This serves the practice target, follows the expert policy, **actually calls the
+detectors** so every tool result is real, and writes
+`training/data/trajectories.jsonl` in the OpenAI/HF tool-use chat format
+(`messages` + `tools`), plus a readable `sample.txt`.
+
+Why an expert policy instead of a teacher LLM? Because we already *know* the
+right moves (identifier params → SQLi/IDOR, text params → XSS, redirect params →
+open-redirect) and we have labeled targets. So the data is correct by
+construction, needs no API key, and is free to scale.
+
+### 2. Fine-tune (GPU — Colab is fine)
+
+Fine-tuning does **not** run on CPU/Apple Silicon. Push the repo, open Colab with
+a T4, then:
+
+```bash
+pip install -r training/requirements-train.txt
+python training/finetune.py \
+    --data training/data/trajectories.jsonl \
+    --base-model Qwen/Qwen2.5-1.5B-Instruct \
+    --out training/adapters/vulnhound-qwen1.5b
+```
+
+LoRA (rank 16) on a 1.5B base fits a free T4 in bf16; add `--load-4bit` for 7B+
+bases. Adapters land in `training/adapters/` (git-ignored — they're weights, not
+code).
+
+### 3. Smoke-test
+
+```bash
+python training/infer.py --adapter training/adapters/vulnhound-qwen1.5b
+```
+
+Confirms the model emits a valid `run_detector` tool call from a recon prompt.
+
+### 4. Integration (next step)
+
+To let the local model drive a real scan, add an **HF backend** to the agent: a
+small interface in `vulnhound/agent.py` that swaps `anthropic.Anthropic()` for a
+`transformers` pipeline loading base + adapter, translating the same
+`TOOL_SCHEMAS` and tool-result loop. Then:
+
+```bash
+python -m benchmark --mode agent   # scores the local-model agent
+```
+
+and compare its precision/recall/F1 against the API agent and the heuristic
+sweep — the whole point of having a benchmark.
+
+## Honest notes (say these in an interview)
+
+- **Data diversity is the real bottleneck.** Every trajectory here comes from one
+  practice app, so a model trained only on this will overfit its shape. The fix
+  is more labeled targets (add suites under `benchmark/suites/`), not more epochs.
+- **The expert policy is the ceiling.** SFT teaches the model to imitate the
+  policy; it won't exceed it. That's fine for a first model — the policy encodes
+  genuinely good heuristics — but reinforcement from benchmark reward is the path
+  to beating it later.
+- **Why a 1.5B base?** Small enough to train on free hardware and to run locally,
+  big enough to follow tool-use formatting. Scale up only once the data justifies
+  it.
