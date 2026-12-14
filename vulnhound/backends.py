@@ -164,11 +164,20 @@ class HFBackend:
                 "transformers/torch not installed ({0}); "
                 "pip install -r training/requirements-train.txt".format(e))
         self._torch = torch
+        # bf16 only where supported (e.g. A100); fp16 on CUDA without bf16
+        # (e.g. the free Colab T4); float32 on CPU.
+        cuda = torch.cuda.is_available()
+        if cuda and torch.cuda.is_bf16_supported():
+            dtype = torch.bfloat16
+        elif cuda:
+            dtype = torch.float16
+        else:
+            dtype = torch.float32
         self.tok = AutoTokenizer.from_pretrained(base_model)
         self.model = AutoModelForCausalLM.from_pretrained(
             base_model,
-            torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
-            device_map="auto" if torch.cuda.is_available() else None,
+            torch_dtype=dtype,
+            device_map="auto" if cuda else None,
         )
         if adapter:
             try:

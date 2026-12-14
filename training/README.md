@@ -100,9 +100,11 @@ python training/finetune.py \
     --out training/adapters/vulnhound-qwen1.5b
 ```
 
-LoRA (rank 16) on a 1.5B base fits a free T4 in bf16; add `--load-4bit` for 7B+
-bases. Validation loss is reported each epoch and the full loss curve is written
-to `log_history.json` in the output dir. Adapters land in `training/adapters/`
+LoRA (rank 16) on a 1.5B base fits a free T4 in fp16 (precision is chosen at
+runtime — fp16 on the T4, bf16 only on GPUs that support it such as the A100,
+float32 on CPU); add `--load-4bit` for 7B+ bases. Validation loss is reported
+each epoch and the full loss curve is written to `log_history.json` in the
+output dir. Adapters land in `training/adapters/`
 (git-ignored — they're weights, not code).
 
 ### 3. Smoke-test

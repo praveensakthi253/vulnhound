@@ -54,6 +54,16 @@ def main(argv=None) -> int:
         print("WARNING: no CUDA GPU detected. Fine-tuning will be unusably slow here.")
         print("Run this on Colab or a GPU box; generate data locally instead.")
 
+    # Pick precision at runtime: bf16 only where supported (e.g. A100), else
+    # fp16 on CUDA (e.g. the free Colab T4, which has no bf16), float32 on CPU.
+    cuda = torch.cuda.is_available()
+    use_bf16 = cuda and torch.cuda.is_bf16_supported()
+    use_fp16 = cuda and not use_bf16
+    compute_dtype = (torch.bfloat16 if use_bf16
+                     else torch.float16 if use_fp16 else torch.float32)
+    print("precision: {0}".format(
+        "bf16" if use_bf16 else "fp16" if use_fp16 else "float32"))
+
     tokenizer = AutoTokenizer.from_pretrained(args.base_model)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -79,12 +89,12 @@ def main(argv=None) -> int:
         print("Loaded {0} validation example(s) from {1}".format(
             len(eval_dataset), args.eval_data))
 
-    model_kwargs = {"torch_dtype": torch.bfloat16}
+    model_kwargs = {"torch_dtype": compute_dtype}
     if args.load_4bit:
         from transformers import BitsAndBytesConfig
         model_kwargs["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.bfloat16)
+            bnb_4bit_compute_dtype=compute_dtype)
     model = AutoModelForCausalLM.from_pretrained(args.base_model, **model_kwargs)
 
     peft_config = LoraConfig(
@@ -105,7 +115,8 @@ def main(argv=None) -> int:
         logging_steps=5,
         save_strategy="epoch",
         eval_strategy="epoch" if eval_dataset is not None else "no",
-        bf16=torch.cuda.is_available(),
+        bf16=use_bf16,
+        fp16=use_fp16,
         dataset_text_field="text",
         packing=False,
         report_to="none",
