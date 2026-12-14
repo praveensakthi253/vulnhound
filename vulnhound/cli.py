@@ -46,8 +46,10 @@ def build_parser():
     )
     p.add_argument("--target", "-t", required=True,
                    help="Base URL of the app to test, e.g. http://127.0.0.1:8000")
-    p.add_argument("--mode", choices=["auto", "agent", "heuristic"], default="auto",
-                   help="auto: use the LLM agent if an API key is set, else heuristic (default)")
+    p.add_argument("--mode", choices=["auto", "agent", "agent-only", "heuristic"],
+                   default="auto",
+                   help="auto: agent if a backend is ready, else heuristic. "
+                        "agent: sweep + model. agent-only: model only (no sweep).")
     p.add_argument("--model", default=None, help="Override the agent model id (anthropic backend)")
     p.add_argument("--backend", choices=["anthropic", "hf"], default="anthropic",
                    help="LLM backend for agent mode: anthropic (Claude) or hf (local model)")
@@ -100,7 +102,8 @@ def main(argv=None):
     mode = args.mode
     if mode == "auto":
         mode = "agent" if agent_ready else "heuristic"
-    if mode == "agent" and not agent_ready:
+    is_agent = mode in ("agent", "agent-only")
+    if is_agent and not agent_ready:
         print("error: {0}.".format(agent_need))
         return 2
 
@@ -113,12 +116,14 @@ def main(argv=None):
     log("    found {0} endpoint(s); server: {1}".format(
         len(endpoints), fingerprint.get("server", "?")))
 
-    # Deterministic sweep (floor of findings, runs in both modes).
-    log("[*] Running detector sweep...")
-    sweep(http, endpoints, store, log=log)
+    # Deterministic sweep. Runs for heuristic and agent, but NOT agent-only
+    # (there the score must reflect only what the model finds).
+    if mode in ("heuristic", "agent"):
+        log("[*] Running detector sweep...")
+        sweep(http, endpoints, store, log=log)
 
     summary = ""
-    if mode == "agent":
+    if is_agent:
         from .agent import run_agent, LLMUnavailable, DEFAULT_MODEL
         model = args.model or DEFAULT_MODEL
         label = args.base_model if args.backend == "hf" else model
@@ -129,8 +134,11 @@ def main(argv=None):
                                 base_model=args.base_model, adapter=args.adapter,
                                 max_steps=args.max_steps, log=log)
         except LLMUnavailable as e:
-            print("    LLM unavailable ({0}); keeping heuristic results.".format(e))
-            mode = "heuristic"
+            # Fail loudly: do not silently fall back to heuristic results.
+            print("error: agent backend failed to run: {0}".format(e))
+            print("       (no report written)")
+            http.close()
+            return 3
 
     # Report.
     out_dir = args.out or os.path.join(

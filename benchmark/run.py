@@ -44,19 +44,30 @@ def serve(module: str):
 
 def collect_findings(target: str, mode: str, backend: str = "anthropic",
                      base_model=None, adapter=None) -> FindingStore:
+    """Collect findings for a mode.
+
+    heuristic   -> deterministic sweep only.
+    agent       -> sweep, then the LLM agent adds to it.
+    agent-only  -> the LLM agent ONLY (no sweep), so the score reflects just
+                   what the model itself finds.
+
+    In any agent mode a backend failure is raised, never swallowed: the caller
+    must fail loudly and write no scorecard rather than reuse sweep results.
+    """
     scope = Scope(target)
     http = HttpClient(scope)
     store = FindingStore()
     endpoints, fingerprint = Recon(http).crawl()
-    sweep(http, endpoints, store)
-    if mode == "agent":
-        from vulnhound.agent import run_agent, LLMUnavailable
-        try:
+    try:
+        if mode in ("heuristic", "agent"):
+            sweep(http, endpoints, store)
+        if mode in ("agent", "agent-only"):
+            from vulnhound.agent import run_agent
+            # LLMUnavailable (and any other error) propagates on purpose.
             run_agent(http, endpoints, fingerprint, store, backend=backend,
                       base_model=base_model, adapter=adapter)
-        except LLMUnavailable as e:
-            print("    (agent mode unavailable: {0}; using heuristic results)".format(e))
-    http.close()
+    finally:
+        http.close()
     return store
 
 
@@ -127,7 +138,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         prog="benchmark",
         description="Score vulnhound's detection against a labeled suite.")
     p.add_argument("--suite", default=DEFAULT_SUITE, help="Path to a suite JSON file")
-    p.add_argument("--mode", choices=["heuristic", "agent"], default="heuristic")
+    p.add_argument("--mode", choices=["heuristic", "agent", "agent-only"],
+                   default="heuristic")
     p.add_argument("--backend", choices=["anthropic", "hf"], default="anthropic",
                    help="Agent-mode backend: anthropic (Claude) or hf (local model)")
     p.add_argument("--base-model", default=None, help="HF base model id (--backend hf)")
@@ -150,10 +162,18 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print("error: target did not come up at {0}".format(target))
                 return 2
 
-        label = args.mode + ("/" + args.backend if args.mode == "agent" else "")
+        is_agent = args.mode in ("agent", "agent-only")
+        label = args.mode + ("/" + args.backend if is_agent else "")
         print("[*] Scanning {0} ({1})...".format(target, label))
-        store = collect_findings(target, args.mode, backend=args.backend,
-                                 base_model=args.base_model, adapter=args.adapter)
+        try:
+            store = collect_findings(target, args.mode, backend=args.backend,
+                                     base_model=args.base_model, adapter=args.adapter)
+        except Exception as e:
+            # Fail loudly: no scorecard is written for a broken agent run.
+            print("error: {0} run failed: {1}: {2}".format(
+                args.mode, type(e).__name__, e))
+            print("       (no scorecard written)")
+            return 3
         print("    {0} finding(s) produced".format(len(store)))
 
         result = score(suite["expected"], store.findings)
