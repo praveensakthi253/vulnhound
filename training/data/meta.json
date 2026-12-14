@@ -12,6 +12,9 @@
     "vulnapp": 150,
     "pasteapp": 150
   },
-  "held_out_test_suite": "forumapp.json",
-  "note": "Synthetic trajectories from an expert policy; held-out target never appears here."
+  "held_out_test_suites": [
+    "forumapp.json",
+    "apiapp.json"
+  ],
+  "note": "Synthetic trajectories from an expert policy; held-out targets never appear here."
 }

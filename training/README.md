@@ -14,12 +14,39 @@ To avoid data leakage, the targets are split:
 | `targets/vulnapp` | `benchmark/suites/vulnapp.json` | training data |
 | `targets/pasteapp` | `benchmark/suites/pasteapp.json` | training data |
 | `targets/forumapp` | `benchmark/suites/forumapp.json` | **held-out test only** |
+| `targets/apiapp` | `benchmark/suites/apiapp.json` | **held-out test only** |
 
-Training trajectories are generated **only** from vulnapp + pasteapp.
-`forumapp` never appears in training data — `training/generate.py` refuses to
-include it — so the benchmark on `forumapp` measures generalisation to an unseen
-app (new routes, parameter names, page structure, and a real open redirect that
-only appears as a *safe decoy* in the training apps), not memorisation.
+Training trajectories are generated **only** from vulnapp + pasteapp. The two
+held-out apps never appear in training data — `training/generate.py` refuses to
+include them — so benchmarking on them measures generalisation to unseen apps
+(new routes, parameter names, page structure, and a real open redirect that only
+appears as a *safe decoy* in the training apps), not memorisation. Together they
+give 16 labelled parameters in the held-out test set.
+
+## Scoring modes and the decision-level eval
+
+F1 over ~6–9 labels per app is coarse, and in `agent` mode the heuristic sweep
+runs first and already scores near-perfectly — so it would mask what the model
+does. Two things address this:
+
+- **`--mode agent-only`** (benchmark + CLI): runs the model with **no** sweep,
+  so the scorecard reflects only what the model itself finds. `--mode agent`
+  (sweep + model) and `--mode heuristic` (sweep only) still exist; the heuristic
+  is a *reference upper bound*, not a model competitor.
+- **`python -m benchmark.decision_eval --suite ...`**: scores the model's
+  decisions directly — tool-choice accuracy (right detector per vulnerable
+  param), decoy false-positive rate, valid tool-call rate, empty-step rate and
+  steps. This is the signal that matters with few labels.
+
+A backend that fails to load or errors makes any agent run **fail loudly and
+write no scorecard** — it never silently falls back to sweep results.
+
+## CPU self-test
+
+Everything that doesn't need a GPU is checked by `python -m benchmark.selftest`:
+the pure decision scorer, the agent-only loop driven by a scripted fake model on
+both held-out apps, and the heuristic benchmark on both. Run it before spending
+GPU time — the Colab notebook runs it first too.
 
 ## The pipeline
 
