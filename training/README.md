@@ -56,8 +56,13 @@ construction, needs no API key, and is free to scale.
 
 ### 2. Fine-tune (GPU — Colab is fine)
 
-Fine-tuning does **not** run on CPU/Apple Silicon. Push the repo, open Colab with
-a T4, then:
+Fine-tuning does **not** run on CPU/Apple Silicon. The easiest path is the
+notebook [`training/colab_finetune.ipynb`](colab_finetune.ipynb): open it in
+Google Colab on a free T4 and run top to bottom — it clones the repo, installs
+deps, fine-tunes, benchmarks all three setups on the held-out target, and zips
+the adapter + scorecards to download.
+
+To do it by hand instead, push the repo, open Colab with a T4, then:
 
 ```bash
 pip install -r training/requirements-train.txt
