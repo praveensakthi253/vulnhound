@@ -1,0 +1,17 @@
+{
+  "total": 300,
+  "train": 270,
+  "validation": 30,
+  "val_frac": 0.1,
+  "seed": 0,
+  "train_suites": [
+    "pasteapp",
+    "vulnapp"
+  ],
+  "per_suite": {
+    "vulnapp": 150,
+    "pasteapp": 150
+  },
+  "held_out_test_suite": "forumapp.json",
+  "note": "Synthetic trajectories from an expert policy; held-out target never appears here."
+}

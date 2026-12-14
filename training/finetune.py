@@ -15,12 +15,16 @@ then benchmark against the API agent with `python -m benchmark --mode agent`
 once it's wired into the agent as an HF backend.
 """
 import argparse
+import json
+import os
 import sys
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="LoRA SFT for the vulnhound agent.")
-    p.add_argument("--data", default="training/data/trajectories.jsonl")
+    p.add_argument("--data", default="training/data/trajectories.train.jsonl")
+    p.add_argument("--eval-data", default="training/data/trajectories.val.jsonl",
+                   help="Validation split for eval loss; skipped if the file is absent.")
     p.add_argument("--base-model", default="Qwen/Qwen2.5-1.5B-Instruct")
     p.add_argument("--out", default="training/adapters/vulnhound-qwen1.5b")
     p.add_argument("--epochs", type=float, default=3.0)
@@ -68,6 +72,13 @@ def main(argv=None) -> int:
 
     dataset = dataset.map(render, remove_columns=dataset.column_names)
 
+    eval_dataset = None
+    if args.eval_data and os.path.exists(args.eval_data):
+        eval_dataset = load_dataset("json", data_files=args.eval_data, split="train")
+        eval_dataset = eval_dataset.map(render, remove_columns=eval_dataset.column_names)
+        print("Loaded {0} validation example(s) from {1}".format(
+            len(eval_dataset), args.eval_data))
+
     model_kwargs = {"torch_dtype": torch.bfloat16}
     if args.load_4bit:
         from transformers import BitsAndBytesConfig
@@ -87,11 +98,13 @@ def main(argv=None) -> int:
         output_dir=args.out,
         num_train_epochs=args.epochs,
         per_device_train_batch_size=args.batch_size,
+        per_device_eval_batch_size=args.batch_size,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         max_seq_length=args.max_seq_len,
         logging_steps=5,
         save_strategy="epoch",
+        eval_strategy="epoch" if eval_dataset is not None else "no",
         bf16=torch.cuda.is_available(),
         dataset_text_field="text",
         packing=False,
@@ -102,13 +115,19 @@ def main(argv=None) -> int:
         model=model,
         args=sft_config,
         train_dataset=dataset,
+        eval_dataset=eval_dataset,
         peft_config=peft_config,
         processing_class=tokenizer,
     )
     trainer.train()
     trainer.save_model(args.out)
     tokenizer.save_pretrained(args.out)
-    print("Saved LoRA adapter to {0}".format(args.out))
+
+    # Persist the train/validation loss history for the notebook / write-up.
+    os.makedirs(args.out, exist_ok=True)
+    with open(os.path.join(args.out, "log_history.json"), "w") as f:
+        json.dump(trainer.state.log_history, f, indent=2)
+    print("Saved LoRA adapter + log_history.json to {0}".format(args.out))
     return 0
 
 
