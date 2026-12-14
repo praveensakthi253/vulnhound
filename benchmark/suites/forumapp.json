@@ -1,0 +1,22 @@
+{
+  "name": "forumapp",
+  "description": "Ground truth for the TownSquare forum practice target (targets/forumapp). HELD-OUT test target -- never used for training data.",
+  "target": "http://127.0.0.1:8002",
+  "serve": "targets.forumapp.app",
+  "expected": [
+    { "class": "sqli", "path": "/thread", "param": "topic", "severity": "critical",
+      "note": "topic concatenated into the SQL query" },
+    { "class": "xss", "path": "/echo", "param": "message", "severity": "high",
+      "note": "message reflected into HTML unescaped" },
+    { "class": "idor", "path": "/profile", "param": "uid", "severity": "high",
+      "note": "any uid returned with no ownership check" },
+    { "class": "open_redirect", "path": "/away", "param": "url", "severity": "medium",
+      "note": "url trusted as redirect destination" },
+    { "class": "security_headers", "path": "/", "signature": "x-frame-options" },
+    { "class": "security_headers", "path": "/", "signature": "x-content-type-options" }
+  ],
+  "decoys": [
+    { "path": "/q", "param": "search", "note": "parameterised + escaped; not injectable" },
+    { "path": "/record", "param": "ref", "note": "constant response; no object to enumerate" }
+  ]
+}

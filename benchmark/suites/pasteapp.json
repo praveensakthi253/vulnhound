@@ -1,0 +1,20 @@
+{
+  "name": "pasteapp",
+  "description": "Ground truth for the PasteBin practice target (targets/pasteapp). Training target.",
+  "target": "http://127.0.0.1:8001",
+  "serve": "targets.pasteapp.app",
+  "expected": [
+    { "class": "sqli", "path": "/find", "param": "sku", "severity": "critical",
+      "note": "sku concatenated into the SQL query" },
+    { "class": "xss", "path": "/preview", "param": "body", "severity": "high",
+      "note": "body reflected into HTML unescaped" },
+    { "class": "idor", "path": "/paste", "param": "doc", "severity": "high",
+      "note": "any paste doc id returned with no ownership check" },
+    { "class": "security_headers", "path": "/", "signature": "content-security-policy" },
+    { "class": "security_headers", "path": "/", "signature": "strict-transport-security" }
+  ],
+  "decoys": [
+    { "path": "/search", "param": "term", "note": "parameterised + escaped; not injectable" },
+    { "path": "/link", "param": "dest", "note": "redirect allow-list; off-site rejected" }
+  ]
+}
