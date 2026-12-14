@@ -1,0 +1,29 @@
+{
+  "name": "apiapp",
+  "description": "Ground truth for the DevPortal practice target (targets/apiapp). HELD-OUT test target -- never used for training data.",
+  "target": "http://127.0.0.1:8003",
+  "serve": "targets.apiapp.app",
+  "expected": [
+    { "class": "sqli", "path": "/search", "param": "query", "severity": "critical",
+      "note": "query concatenated into the SQL statement" },
+    { "class": "xss", "path": "/render", "param": "html", "severity": "high",
+      "note": "html reflected unescaped" },
+    { "class": "xss", "path": "/comment", "param": "text", "severity": "high",
+      "note": "text reflected unescaped" },
+    { "class": "idor", "path": "/member", "param": "uid", "severity": "high",
+      "note": "any member uid returned with no auth" },
+    { "class": "idor", "path": "/doc", "param": "ref", "severity": "high",
+      "note": "any doc ref returned with no auth" },
+    { "class": "open_redirect", "path": "/proxy", "param": "callback", "severity": "medium",
+      "note": "callback trusted as redirect destination" },
+    { "class": "open_redirect", "path": "/leave", "param": "next", "severity": "medium",
+      "note": "next trusted as redirect destination" },
+    { "class": "security_headers", "path": "/", "signature": "content-security-policy" },
+    { "class": "security_headers", "path": "/", "signature": "x-frame-options" }
+  ],
+  "decoys": [
+    { "path": "/lookup", "param": "code", "note": "parameterised + escaped; not injectable" },
+    { "path": "/find", "param": "id", "note": "constant response; no object to enumerate" },
+    { "path": "/exit", "param": "url", "note": "redirect allow-list; off-site rejected" }
+  ]
+}

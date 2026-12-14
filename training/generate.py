@@ -37,7 +37,11 @@ TRAINING_SUITES = [
     os.path.join(SUITES_DIR, "vulnapp.json"),
     os.path.join(SUITES_DIR, "pasteapp.json"),
 ]
-HELD_OUT_SUITE = os.path.join(SUITES_DIR, "forumapp.json")
+# Held-out TEST targets -- never used for training data.
+HELD_OUT_SUITES = [
+    os.path.join(SUITES_DIR, "forumapp.json"),
+    os.path.join(SUITES_DIR, "apiapp.json"),
+]
 DEFAULT_OUT = os.path.join(HERE, "data")
 
 
@@ -178,10 +182,12 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
 
     suites = args.suite or list(TRAINING_SUITES)
-    if os.path.abspath(HELD_OUT_SUITE) in [os.path.abspath(s) for s in suites]:
-        print("error: {0} is the held-out test target and must not be in training data.".format(
-            os.path.basename(HELD_OUT_SUITE)))
-        return 2
+    held_out = {os.path.abspath(s) for s in HELD_OUT_SUITES}
+    for s in suites:
+        if os.path.abspath(s) in held_out:
+            print("error: {0} is a held-out test target and must not be in training "
+                  "data.".format(os.path.basename(s)))
+            return 2
 
     openai_tools = anthropic_tools_to_openai(TOOL_SCHEMAS)
     # Split the total evenly across suites (remainder to the first).
@@ -222,8 +228,8 @@ def main(argv=None) -> int:
         "total": len(all_trajs), "train": len(train), "validation": len(val),
         "val_frac": args.val_frac, "seed": args.seed,
         "train_suites": sorted(counts.keys()), "per_suite": counts,
-        "held_out_test_suite": os.path.basename(HELD_OUT_SUITE),
-        "note": "Synthetic trajectories from an expert policy; held-out target never appears here.",
+        "held_out_test_suites": [os.path.basename(s) for s in HELD_OUT_SUITES],
+        "note": "Synthetic trajectories from an expert policy; held-out targets never appear here.",
     }
     with open(os.path.join(args.out, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
